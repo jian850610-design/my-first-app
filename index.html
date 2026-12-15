@@ -8562,50 +8562,6 @@
       ];
     }
 
-    function getNaverPlatformWorkflowSteps(itemTitle) {
-      const title = typeof itemTitle === 'string' ? itemTitle : '';
-      if (title.includes('네이버TV 채널 운영 및 숏폼 영상 제작')) {
-        return [
-          '영상 주제·소재 선정 (행사/신제품)',
-          '촬영 또는 소재 확보',
-          '편집 및 자막·썸네일 제작',
-          '네이버TV 업로드 및 제목·태그 설정',
-          '블로그 신제품 글에 영상 연계',
-          '조회수·유입 확인'
-        ];
-      }
-      if (title.includes('블로그 기술·제품 콘텐츠 발행')) {
-        return [
-          '주제 선정 및 게시판 지정',
-          '자료·원고 확보 (본사 자료 번역 포함)',
-          '초안 작성 및 이미지·도표 정리',
-          '기술 내용 검토·수정',
-          '발행 및 제목·태그·키워드 설정',
-          '발행 후 유입 확인'
-        ];
-      }
-      if (title.includes('블로그 브랜드·조직 콘텐츠 발행')) {
-        return [
-          '주제·대상 선정 및 게시판 지정',
-          '인터뷰 진행 또는 원고 수령 (인사팀·본사·대리점)',
-          '편집 및 사진 정리',
-          '당사자·담당부서 확인',
-          '발행 및 태그·키워드 설정',
-          '사내외 공유'
-        ];
-      }
-      if (title.includes('블로그 카테고리별 방문/유입 키워드 정기 분석')) {
-        return [
-          '월간 방문·유입 데이터 수집',
-          '게시판별 조회수·체류시간 비교',
-          '상위 유입 키워드 정리',
-          '다음 달 주제 반영사항 도출',
-          '결과 기록·공유'
-        ];
-      }
-      return [];
-    }
-
     function getDefaultDueDate(itemKey, index) {
       const dueDates = defaultDueDatesByItemKey[itemKey];
       return Array.isArray(dueDates) && typeof dueDates[index] === 'string' ? dueDates[index] : '';
@@ -8778,68 +8734,6 @@
 
     function normalizeRemovedCardIndexes(items) {
       if (!items || typeof items !== 'object') return;
-
-      const naverPlatformLegacyKeys = [4, 5, 6].map((index) => `naver-platform::${index}`);
-      if (naverPlatformLegacyKeys.some((key) => Boolean(items[key]))) {
-        const naverPlatformConfigs = getNaverPlatformReformCards();
-        naverPlatformConfigs.forEach((config, index) => {
-          const sourceIndexes = index === 0
-            ? [0, 5]
-            : index === 1
-              ? [1, 4, 6]
-              : index === 2
-                ? [2]
-                : [3];
-          const sourceItems = sourceIndexes
-            .map((sourceIndex) => items[`naver-platform::${sourceIndex}`])
-            .filter((value) => value && typeof value === 'object');
-          const primaryItem = sourceItems[0] && typeof sourceItems[0] === 'object' ? sourceItems[0] : {};
-          const note = sourceItems
-            .map((sourceItem) => typeof sourceItem.note === 'string' ? sourceItem.note.trim() : '')
-            .filter(Boolean)
-            .join('\n');
-          const highestPriority = sourceItems.reduce((highest, sourceItem) => {
-            const current = normalizePriorityValue(sourceItem.priority);
-            const priorityScore = current === PRIORITY_URGENT ? 3 : current === PRIORITY_IMPORTANT ? 2 : 1;
-            const highestScore = highest === PRIORITY_URGENT ? 3 : highest === PRIORITY_IMPORTANT ? 2 : 1;
-            return priorityScore > highestScore ? current : highest;
-          }, PRIORITY_NORMAL);
-          const itemKey = `naver-platform::${index}`;
-          const nextSteps = getNaverPlatformWorkflowSteps(config.title);
-          items[itemKey] = {
-            ...primaryItem,
-            title: config.title,
-            summary: config.summary,
-            customTitle: config.title,
-            customSummary: config.summary,
-            customSteps: nextSteps.slice(),
-            steps: nextSteps.map(() => ({ checked: false, dueDate: '', completedAt: '', comment: '', assignee: '' })),
-            note,
-            noteUpdatedAt: typeof primaryItem.noteUpdatedAt === 'string' ? primaryItem.noteUpdatedAt : '',
-            activityUpdatedAt: '',
-            priority: highestPriority,
-            isLeaderRequested: sourceItems.some((sourceItem) => sourceItem.isLeaderRequested === true),
-            cycleCompletedCount: 0,
-            totalCycles: 0,
-            comments: [],
-            historyList: [],
-            activityLog: [],
-            directiveHistory: Array.isArray(primaryItem.directiveHistory) ? primaryItem.directiveHistory.slice() : [],
-            benchmarking: primaryItem.benchmarking && typeof primaryItem.benchmarking === 'object'
-              ? { ...primaryItem.benchmarking }
-              : normalizeBenchmarkingRecord({}),
-            lastUpdatedAt: typeof primaryItem.lastUpdatedAt === 'string' ? primaryItem.lastUpdatedAt : '',
-            lastUpdatedByName: typeof primaryItem.lastUpdatedByName === 'string' ? primaryItem.lastUpdatedByName : '',
-            lastUpdatedByEmail: typeof primaryItem.lastUpdatedByEmail === 'string' ? primaryItem.lastUpdatedByEmail : '',
-            lastUpdatedByUid: typeof primaryItem.lastUpdatedByUid === 'string' ? primaryItem.lastUpdatedByUid : '',
-            principles: Array.isArray(primaryItem.principles) ? primaryItem.principles.slice() : []
-          };
-        });
-
-        ['naver-platform::4', 'naver-platform::5', 'naver-platform::6'].forEach((key) => {
-          delete items[key];
-        });
-      }
 
       splitFieldCommunicationSeriesCard(items);
 
@@ -12183,11 +12077,15 @@
       }
 
       if (leaderSummaryHiddenCount) {
-        if (!leaderSummaryShowAll && hiddenOldCount > 0) {
+        if (hiddenOldCount > 0) {
           leaderSummaryHiddenCount.hidden = false;
-          leaderSummaryHiddenCount.textContent = `${LEADER_SUMMARY_RECENT_DAYS}일 이전 지시사항 ${hiddenOldCount}건 숨김`;
+          leaderSummaryHiddenCount.textContent = leaderSummaryShowAll
+            ? '이전 지시사항 접기'
+            : `${LEADER_SUMMARY_RECENT_DAYS}일 이전 지시사항 ${hiddenOldCount}건 더 보기`;
+          leaderSummaryHiddenCount.setAttribute('aria-expanded', String(leaderSummaryShowAll));
         } else {
           leaderSummaryHiddenCount.hidden = true;
+          leaderSummaryHiddenCount.setAttribute('aria-expanded', 'false');
         }
       }
     }
