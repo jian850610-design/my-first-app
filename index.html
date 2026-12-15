@@ -11445,7 +11445,9 @@
         const itemKey = `${goalKey}::${index}`;
         const itemState = state && state.items ? state.items[itemKey] : null;
         const remoteState = remoteCard && typeof remoteCard === 'object' ? remoteCard : {};
-        const steps = Array.isArray(remoteState.steps) ? remoteState.steps : [];
+        const steps = Array.isArray(itemState && itemState.steps)
+          ? itemState.steps
+          : (Array.isArray(remoteState.steps) ? remoteState.steps : []);
         totalSteps += steps.length;
         checkedSteps += steps.filter((step) => step && step.checked).length;
         if (steps.length > 0 && steps.every((step) => step && step.checked === true)) completedCardCount += 1;
@@ -11718,8 +11720,8 @@
           .replace(/^주요\s*/i, '')
           .replace(/\s+지속\s+.*$/i, '')
           .trim();
-        const remoteSteps = Array.isArray(remoteState.steps) ? remoteState.steps : [];
-        const completed = remoteSteps.length > 0 && remoteSteps.every((step) => step && step.checked === true);
+        const completionSteps = Array.isArray(itemState.steps) ? itemState.steps : [];
+        const completed = completionSteps.length > 0 && completionSteps.every((step) => step && step.checked === true);
         const priority = resolveTeamOverviewPriority(effectiveState);
         const priorityRank = priority === PRIORITY_URGENT ? 0 : priority === PRIORITY_IMPORTANT ? 1 : 2;
         return {
@@ -17799,7 +17801,7 @@
               }
 
               markItemUpdated(itemState);
-              savePlannerState(currentPlanner, { reason: 'checklist-history-sync', skipFirebaseSync: true });
+              const savedState = savePlannerState(currentPlanner, { reason: 'checklist-history-sync', skipFirebaseSync: true });
               const partialSaveResult = await updateItemFieldsInFirebase(itemKey, {
                 [`steps/${stepIndex}/checked`]: stepState.checked,
                 [`steps/${stepIndex}/completedAt`]: stepState.completedAt,
@@ -17816,6 +17818,7 @@
                 });
                 return;
               }
+              syncOverviewWidgets(savedState);
               console.log('[cards] update 성공', {
                 reason: 'checklist-history-sync',
                 path: targetPath,
@@ -20928,4 +20931,3 @@
   </script>
 </body>
 </html>
-
