@@ -5224,6 +5224,11 @@
             control.disabled = !isEditable;
             return;
           }
+          if (control.matches('.workflow-check, .workflow-due-date')) {
+            control.disabled = !isEditable;
+            control.title = isEditable ? '' : '체크리스트를 수정하려면 편집 모드와 Firebase 연결이 필요합니다.';
+            return;
+          }
           if (control.tagName === 'TEXTAREA' || (control.tagName === 'INPUT' && control.type !== 'checkbox' && control.type !== 'date')) {
             control.readOnly = !isEditable;
             control.disabled = !isEditable;
@@ -17763,6 +17768,21 @@
             if (checkbox) {
               const stepState = itemState.steps[stepIndex];
               if (!stepState) return;
+              if (!EDIT_MODE_REQUESTED || !firebaseBridgeReady) {
+                checkbox.checked = Boolean(stepState.checked);
+                setFirebaseSaveFailureBanner(!EDIT_MODE_REQUESTED
+                  ? '체크 저장 불가: 읽기 전용 모드입니다. 편집 모드로 열어 주세요.'
+                  : '체크 저장 불가: Firebase 연결을 확인해 주세요.');
+                return;
+              }
+              const previousChecked = Boolean(stepState.checked);
+              const previousCompletedAt = typeof stepState.completedAt === 'string' ? stepState.completedAt : '';
+              const previousHistoryList = Array.isArray(itemState.historyList)
+                ? itemState.historyList.map((entry) => ({ ...entry }))
+                : [];
+              const previousActivityLog = Array.isArray(itemState.activityLog)
+                ? itemState.activityLog.map((entry) => ({ ...entry }))
+                : [];
               const stepText = context.checklistSteps && context.checklistSteps[stepIndex] ? String(context.checklistSteps[stepIndex]) : '';
               if (!checkbox.checked) {
                 const isConfirmed = window.confirm('이 단계의 수행 기록도 함께 삭제됩니다. 계속할까요?');
@@ -17808,6 +17828,13 @@
                 historyList: itemState.historyList
               }, 'checklist-history-sync');
               if (!partialSaveResult.ok) {
+                stepState.checked = previousChecked;
+                stepState.completedAt = previousCompletedAt;
+                itemState.historyList = previousHistoryList;
+                itemState.activityLog = previousActivityLog;
+                checkbox.checked = previousChecked;
+                savePlannerState(currentPlanner, { reason: 'checklist-save-rollback', skipFirebaseSync: true });
+                updateGoalCard(goalKey);
                 console.error('[cards] update 실패', {
                   reason: 'checklist-history-sync',
                   path: targetPath,
